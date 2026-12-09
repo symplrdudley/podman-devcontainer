@@ -23,7 +23,7 @@ tasks:
       where the Podman socket and SSH agent socket live.
     platforms: [windows]
     cmds:
-      - powershell.exe -NoProfile -NonInteractive -File scripts/windows/pre-check.ps1
+      - powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/windows/pre-check.ps1
 
   ssh-check:
     desc: Check SSH_AUTH_SOCK for Windows / WSL bridge setup
@@ -52,7 +52,7 @@ tasks:
       Fallback: mount ~/.ssh read-only. See README.md for instructions.
     platforms: [windows]
     cmds:
-      - powershell.exe -NoProfile -NonInteractive -File scripts/windows/ssh-check.ps1
+      - powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/windows/ssh-check.ps1
 
   socket-path:
     desc: Print the Podman Desktop Docker compat pipe path for DOCKER_HOST
@@ -76,4 +76,4 @@ tasks:
       so DOCKER_HOST is optional when using Task.
     platforms: [windows]
     cmds:
-      - powershell.exe -NoProfile -NonInteractive -File scripts/windows/socket-path.ps1
+      - powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/windows/socket-path.ps1
