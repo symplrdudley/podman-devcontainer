@@ -6,6 +6,55 @@ A reproducible, portable dev environment using `devcontainer-cli` backed by Podm
 
 ---
 
+## Architecture
+
+Two containers run side by side on the same Podman host.
+
+```mermaid
+flowchart TB
+    subgraph windows["Windows / macOS / Linux (your machine)"]
+        browser["Browser"]
+        vscode["VS Code + Dev Containers"]
+    end
+
+    subgraph host["WSL / Podman host"]
+        ssh["SSH agent socket"]
+
+        subgraph kc["KiroCrew Container  :5476"]
+            gateway["Gateway dashboard"]
+            kc_cli["kiro-cli  →  Kiro LLM"]
+        end
+
+        subgraph dc["Dev Container  debian:trixie-slim"]
+            tools["Go · Python · Node\ngh · aws-cli · az-cli\nNeovim · kiro-cli"]
+        end
+
+        subgraph mounts["Host bind mounts"]
+            dev["~/dev/"]
+            aws["~/.aws  (rw — SSO cache)"]
+            kiro["~/.kiro  (rw)"]
+            vault["Obsidian vault  (rw)"]
+        end
+
+        kc_vol[("kirocrew-home\nPodman volume")]
+    end
+
+    browser   -->|"localhost:5476"| gateway
+    vscode    -->|"devcontainer exec"| tools
+    gateway  ---  kc_vol
+    tools    ---  dev
+    tools    ---  aws
+    tools    ---  kiro
+    tools    ---  vault
+    ssh      -.->|"socket forward"| tools
+```
+
+**KiroCrew container** — always-on gateway. State lives in a named Podman volume (`kirocrew-home`). Start with `task kirocrew:up`, sign in once with `task kirocrew:login`, access the dashboard at `http://localhost:5476`.
+
+**Dev container** — your toolchain. All repos accessible at `/home/dev/projects`. Credentials and vault come in as bind mounts. SSH keys never enter the container — forwarded via agent socket.
+
+---
+
 ## Prerequisites
 
 | Tool | Install |
