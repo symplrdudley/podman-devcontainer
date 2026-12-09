@@ -11,24 +11,15 @@ echo "==> post-create: starting"
 # Clone kickstart.nvim if not already present.
 # lazy.nvim bootstraps itself and pulls tree-sitter parsers on first nvim launch.
 echo "==> post-create: setting up Neovim config"
-mkdir -p /home/dev/.config
-if [ ! -d /home/dev/.config/nvim ]; then
-    git clone https://github.com/symplrdudley/kickstart.nvim /home/dev/.config/nvim
+mkdir -p /home/kirocrew/.config
+if [ ! -d /home/kirocrew/.config/nvim ]; then
+    git clone https://github.com/symplrdudley/kickstart.nvim /home/kirocrew/.config/nvim
     echo "==> post-create: kickstart.nvim cloned"
 else
     echo "==> post-create: ~/.config/nvim already exists, skipping clone"
 fi
 
-# --- Kiro CLI -----------------------------------------------------------------
-# Install kiro-cli via the official install script.
-# ~/.kiro is mounted from the host so auth carries over immediately.
-# The install script places the binary at ~/.local/bin/kiro-cli.
-echo "==> post-create: installing kiro-cli"
-if command -v kiro-cli > /dev/null 2>&1; then
-    echo "==> post-create: kiro-cli already installed ($(kiro-cli --version)), skipping"
-else
-    curl -fsSL https://cli.kiro.dev/install | bash
-    echo "==> post-create: kiro-cli installed"
-fi
+# Note: kiro-cli is bundled in the KiroCrew base image — no install needed here.
+# Run `task kirocrew:login` or `kiro-cli login` after first start to authenticate.
 
 echo "==> post-create: done"

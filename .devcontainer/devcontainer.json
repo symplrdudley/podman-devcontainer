@@ -1,4 +1,5 @@
 // Team Dev Environment — Podman-backed devcontainer
+// Built on the KiroCrew gateway image: ghcr.io/kirodotdev/kirocrew:stable
 //
 // Prerequisites: devcontainer-cli, Podman (or Podman Desktop), Task
 // See README.md for full setup instructions.
@@ -7,11 +8,10 @@
 //   OBSIDIAN_VAULT_PATH — absolute path to your Obsidian vault directory
 //   SSH_AUTH_SOCK       — path to your SSH agent socket (run `task ssh-check`)
 //
-// uid 1000 assumption:
-//   --userns=keep-id maps host uid 1000 to container uid 1000.
-//   If your host uid is not 1000, file ownership inside the container will be
-//   inconsistent. Fix: update the groupadd/useradd lines in Containerfile to
-//   match your uid (`id -u` to check).
+// uid note:
+//   --userns=keep-id maps the host uid into the container at the same value.
+//   The kirocrew user uid comes from the base image. If file ownership in
+//   bind mounts is inconsistent, check `id -u` on the host vs the container.
 {
   "name": "Team Dev Environment",
   "build": {
@@ -19,8 +19,8 @@
   },
 
   // Mount ~/dev as the workspace so all repos are accessible inside the container.
-  "workspaceMount": "source=${localEnv:HOME}/dev,target=/home/dev/projects,type=bind",
-  "workspaceFolder": "/home/dev/projects",
+  "workspaceMount": "source=${localEnv:HOME}/dev,target=/home/kirocrew/projects,type=bind",
+  "workspaceFolder": "/home/kirocrew/projects",
 
   // Podman-specific flags.
   // --userns=keep-id    maps host uid into the container — fixes EACCES on file writes.
@@ -30,7 +30,8 @@
     "--volume=${localEnv:SSH_AUTH_SOCK}:/ssh-agent",
     "--env=SSH_AUTH_SOCK=/ssh-agent",
     "--userns=keep-id",
-    "--security-opt=label=disable"
+    "--security-opt=label=disable",
+    "--env=KIROCREW_ALLOW_UNSANDBOXED=1"
   ],
 
   // Personal mounts — all paths from localEnv so nothing is hardcoded.
@@ -43,29 +44,26 @@
     "source=${localEnv:OBSIDIAN_VAULT_PATH},target=/vault,type=bind",
 
     // AWS credentials — read-write so SSO re-auth can write to ~/.aws/sso/cache/.
-    // Read-only breaks aws sso login.
-    "source=${localEnv:HOME}/.aws,target=/home/dev/.aws,type=bind",
+    // kiro-cli inside the container authenticates via AWS SSO using this mount.
+    // When tokens expire, run `aws sso login` on the HOST — the refreshed tokens
+    // appear inside the container immediately.
+    "source=${localEnv:HOME}/.aws,target=/home/kirocrew/.aws,type=bind",
 
     // Azure credentials — read-only, no re-auth writes needed.
-    "source=${localEnv:HOME}/.azure,target=/home/dev/.azure,type=bind,readonly",
+    "source=${localEnv:HOME}/.azure,target=/home/kirocrew/.azure,type=bind,readonly",
 
     // Kiro agent layer — read-write, the gateway writes session state here.
-    "source=${localEnv:HOME}/.kiro,target=/home/dev/.kiro,type=bind"
+    "source=${localEnv:HOME}/.kiro,target=/home/kirocrew/.kiro,type=bind"
   ],
 
   // DevContainer features handle toolchain installation.
   // Go installs from the official tarball — distro-agnostic.
-  // Python uses apt-get on Debian — full support.
+  // Python 3.12 is already in the KiroCrew base image — feature omitted.
   // github-cli installs gh from the official GitHub CLI apt repo.
   // aws-cli and azure-cli install the official v2 CLIs.
-  // Credentials are mounted from the host (~/.aws, ~/.azure) so SSO and
-  // existing auth contexts work inside the container without re-authenticating.
   "features": {
     "ghcr.io/devcontainers/features/go:1": {
       "version": "1.23"
-    },
-    "ghcr.io/devcontainers/features/python:1": {
-      "version": "3.12"
     },
     "ghcr.io/devcontainers/features/github-cli:1": {},
     "ghcr.io/devcontainers/features/aws-cli:1": {},
@@ -73,13 +71,12 @@
   },
 
   // Lifecycle scripts — see .devcontainer/scripts/ for the full source.
-  // postCreateCommand runs once after first container creation only.
-  // For steps that must run on every start, use postStartCommand instead.
+  // postCreateCommand: runs once on first container creation.
+  // postStartCommand:  runs on every container start (including after rebuild).
   "postCreateCommand": ".devcontainer/scripts/post-create.sh",
+  "postStartCommand": ".devcontainer/scripts/post-start.sh",
 
-  // Forward the KiroCrew dashboard port.
-  // KiroCrew gateway runs on the host at port 5476 (confirmed: https://kiro.dev/docs/crew/installation.md).
-  // This forward lets you reach the dashboard from the host browser while working inside the container.
+  // KiroCrew dashboard port — gateway starts via post-start.sh on each container start.
   "forwardPorts": [5476],
 
   "customizations": {

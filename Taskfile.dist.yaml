@@ -183,6 +183,7 @@ tasks:
           --name kirocrew \
           --publish 127.0.0.1:5476:5476 \
           --volume kirocrew-home:/home/kirocrew \
+          --volume "${HOME}/.aws:/home/kirocrew/.aws" \
           --security-opt label=disable \
           --env KIROCREW_ALLOW_UNSANDBOXED=1 \
           ghcr.io/kirodotdev/kirocrew:stable

@@ -1,19 +1,16 @@
 # syntax=docker/dockerfile:1
-FROM debian:trixie-20261123-slim
+FROM ghcr.io/kirodotdev/kirocrew:stable
 
-# Create group and user at 1000:1000
-# Debian base images ship no default users — clean slate, nothing to remove.
-RUN groupadd --gid 1000 dev \
-    && useradd \
-        --uid 1000 \
-        --gid 1000 \
-        --create-home \
-        --shell /bin/bash \
-        dev
+# KiroCrew base is Debian Bookworm (python:3.12 official image).
+# Already included in the base image:
+#   - Python 3.12 (do not add the Python DevContainer feature — redundant)
+#   - kiro-cli (see image label dev.kirocrew.kiro-cli.version)
+#   - kirocrew gateway
+#   - kirocrew user at /home/kirocrew
 
-# Install base tools.
-# ca-certificates must come first — slim strips it and all HTTPS connections fail without it.
-# build-essential provides gcc/g++ required by nvim-treesitter to compile parsers.
+# Install dev tools on top of the KiroCrew base.
+# ca-certificates: required for HTTPS (slim variants strip it)
+# build-essential: gcc/g++ needed by nvim-treesitter to compile parsers
 RUN apt-get update && apt-get install --yes --no-install-recommends \
     ca-certificates \
     git \
@@ -23,7 +20,5 @@ RUN apt-get update && apt-get install --yes --no-install-recommends \
     neovim \
     && rm --recursive --force /var/lib/apt/lists/*
 
-# Do not set USER or WORKDIR here.
+# Do not add USER — the kirocrew user from the base image is used at runtime.
 # --userns=keep-id in runArgs maps the host uid into the container at runtime.
-# Setting USER causes Podman to inject an extra intermediate container that
-# breaks the VS Code Dev Containers connection.
