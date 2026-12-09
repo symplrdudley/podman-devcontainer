@@ -56,14 +56,21 @@
   // DevContainer features handle toolchain installation.
   // Go installs from the official tarball — distro-agnostic.
   // Python uses apt-get on Debian — full support.
+  // github-cli installs gh from the official GitHub CLI apt repo.
   "features": {
     "ghcr.io/devcontainers/features/go:1": {
       "version": "1.23"
     },
     "ghcr.io/devcontainers/features/python:1": {
       "version": "3.12"
-    }
+    },
+    "ghcr.io/devcontainers/features/github-cli:1": {}
   },
+
+  // Clone personal Neovim config on first container creation.
+  // Skips if ~/.config/nvim already exists (e.g. on a rebuild).
+  // kickstart.nvim manages tree-sitter and plugins via lazy.nvim on first launch.
+  "postCreateCommand": "mkdir -p /home/dev/.config && [ -d /home/dev/.config/nvim ] || git clone https://github.com/symplrdudley/kickstart.nvim /home/dev/.config/nvim",
 
   "customizations": {
     "vscode": {

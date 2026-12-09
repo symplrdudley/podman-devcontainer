@@ -11,17 +11,17 @@ RUN groupadd --gid 1000 dev \
         --shell /bin/bash \
         dev
 
-# Install your tools here.
-# IMPORTANT: ca-certificates must come first — slim strips it and all HTTPS
-# connections will fail without it.
-#
-# RUN apt-get update && apt-get install --yes --no-install-recommends \
-#     ca-certificates \
-#     git \
-#     curl \
-#     wget \
-#     build-essential \
-#     && rm --recursive --force /var/lib/apt/lists/*
+# Install base tools.
+# ca-certificates must come first — slim strips it and all HTTPS connections fail without it.
+# build-essential provides gcc/g++ required by nvim-treesitter to compile parsers.
+RUN apt-get update && apt-get install --yes --no-install-recommends \
+    ca-certificates \
+    git \
+    curl \
+    wget \
+    build-essential \
+    neovim \
+    && rm --recursive --force /var/lib/apt/lists/*
 
 # Do not set USER or WORKDIR here.
 # --userns=keep-id in runArgs maps the host uid into the container at runtime.
