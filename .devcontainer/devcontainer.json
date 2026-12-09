@@ -57,6 +57,9 @@
   // Go installs from the official tarball — distro-agnostic.
   // Python uses apt-get on Debian — full support.
   // github-cli installs gh from the official GitHub CLI apt repo.
+  // aws-cli and azure-cli install the official v2 CLIs.
+  // Credentials are mounted from the host (~/.aws, ~/.azure) so SSO and
+  // existing auth contexts work inside the container without re-authenticating.
   "features": {
     "ghcr.io/devcontainers/features/go:1": {
       "version": "1.23"
@@ -64,13 +67,22 @@
     "ghcr.io/devcontainers/features/python:1": {
       "version": "3.12"
     },
-    "ghcr.io/devcontainers/features/github-cli:1": {}
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/devcontainers/features/aws-cli:1": {},
+    "ghcr.io/devcontainers/features/azure-cli:1": {}
   },
 
   // Clone personal Neovim config on first container creation.
   // Skips if ~/.config/nvim already exists (e.g. on a rebuild).
   // kickstart.nvim manages tree-sitter and plugins via lazy.nvim on first launch.
-  "postCreateCommand": "mkdir -p /home/dev/.config && [ -d /home/dev/.config/nvim ] || git clone https://github.com/symplrdudley/kickstart.nvim /home/dev/.config/nvim",
+  // Also installs kiro-cli so the Kiro CLI is available inside the container.
+  // Since ~/.kiro is mounted, auth carries over from the host immediately.
+  "postCreateCommand": "mkdir -p /home/dev/.config && ([ -d /home/dev/.config/nvim ] || git clone https://github.com/symplrdudley/kickstart.nvim /home/dev/.config/nvim) && curl -fsSL https://cli.kiro.dev/install | bash",
+
+  // Forward the KiroCrew dashboard port.
+  // KiroCrew gateway runs on the host at port 5476 (confirmed: https://kiro.dev/docs/crew/installation.md).
+  // This forward lets you reach the dashboard from the host browser while working inside the container.
+  "forwardPorts": [5476],
 
   "customizations": {
     "vscode": {
