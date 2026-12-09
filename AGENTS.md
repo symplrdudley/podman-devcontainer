@@ -27,7 +27,7 @@ AGENTS.md                 — this file
 ## Hard rules — do not violate
 
 - **Do not remove `--userns=keep-id` or `--security-opt=label=disable`** from `runArgs` in `devcontainer.json`. Both are required for Podman rootless operation. Removing either breaks file ownership or volume mounts.
-- **Do not add `USER` to `Containerfile`** or `remoteUser` / `containerUser` to `devcontainer.json`. Podman injects an extra intermediate container for uid remapping when these are set, and VS Code Dev Containers loses the connection.
+- **Do not add `USER` to `Containerfile` as the final directive** or `remoteUser` / `containerUser` to `devcontainer.json`. Podman injects an extra intermediate container for uid remapping when these are set at runtime, and VS Code Dev Containers loses the connection. Exception: `USER root` during build layers (e.g. for `apt-get install`) is required and fine — just restore `USER kirocrew` after each such block.
 - **Do not strip comments from `devcontainer.json`**. It is JSONC (JSON with comments). The comments explain non-obvious decisions and are load-bearing for teammates reading the file.
 - **Do not change the base image** (`ghcr.io/kirodotdev/kirocrew:stable`) without an explicit instruction to do so. The base ships kiro-cli, kirocrew, and Python 3.12 — changing it may break the gateway startup.
 - **Do not add a Python DevContainer feature**. Python 3.12 is already in the base image. Adding the feature is redundant and may conflict.
