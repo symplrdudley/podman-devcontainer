@@ -152,3 +152,133 @@ tasks:
     cmds:
       - devcontainer build --no-cache --docker-path podman --workspace-folder {{.WORKSPACE_FOLDER}}
       - devcontainer up --remove-existing-container --docker-path podman --workspace-folder {{.WORKSPACE_FOLDER}}
+
+  # ── KiroCrew container ──────────────────────────────────────────────────────
+  # Runs the KiroCrew gateway as a standalone Podman container.
+  # State lives in a named volume (kirocrew-home) — persists across restarts.
+  # Docs: https://kiro.dev/docs/crew/running-24-7.md#docker
+  # Image: ghcr.io/kirodotdev/kirocrew:stable
+  #
+  # Sandbox note: KiroCrew probes for a Linux user-namespace sandbox at startup.
+  # Under Podman's seccomp policy the probe typically fails, disabling agents.
+  # --env KIROCREW_ALLOW_UNSANDBOXED=1 re-enables agent execution without it.
+
+  "kirocrew:up":
+    desc: Start the KiroCrew gateway container
+    summary: |
+      Starts the KiroCrew gateway in a background Podman container.
+
+      State (memory, lessons, conversations, credentials) persists in the named
+      Podman volume 'kirocrew-home'. Volume survives container removal.
+
+      Dashboard: http://localhost:5476
+      First run: sign in with `task kirocrew:login` after this starts.
+
+      KIROCREW_ALLOW_UNSANDBOXED=1 is set so agents work under Podman without
+      the inner user-namespace sandbox, which Podman's seccomp policy blocks.
+    cmds:
+      - |
+        podman run \
+          --detach \
+          --name kirocrew \
+          --publish 127.0.0.1:5476:5476 \
+          --volume kirocrew-home:/home/kirocrew \
+          --security-opt label=disable \
+          --env KIROCREW_ALLOW_UNSANDBOXED=1 \
+          ghcr.io/kirodotdev/kirocrew:stable
+        echo "KiroCrew starting at http://localhost:5476"
+        echo "Run 'task kirocrew:login' on first start."
+
+  "kirocrew:down":
+    desc: Stop and remove the KiroCrew container (volume kept)
+    summary: |
+      Stops and removes the KiroCrew container. The named volume (kirocrew-home)
+      is NOT removed — state is preserved for the next `task kirocrew:up`.
+
+      To wipe all state (irreversible):
+        podman volume rm kirocrew-home
+    cmds:
+      - podman stop kirocrew 2>/dev/null || true
+      - podman rm kirocrew 2>/dev/null || true
+      - echo "KiroCrew stopped. Volume preserved."
+
+  "kirocrew:restart":
+    desc: Restart the KiroCrew container
+    summary: |
+      Stops, removes, and re-starts the KiroCrew container.
+      State is preserved in the named volume.
+    cmds:
+      - task: "kirocrew:down"
+      - task: "kirocrew:up"
+
+  "kirocrew:upgrade":
+    desc: Pull the latest KiroCrew image and restart
+    summary: |
+      Pulls the latest stable image, then restarts the container.
+      State is preserved in the named volume across the upgrade.
+
+      To pin a specific version instead of :stable, edit the image tag
+      in the kirocrew:up task. Version tags are immutable:
+        ghcr.io/kirodotdev/kirocrew:0.1.0
+    cmds:
+      - podman pull ghcr.io/kirodotdev/kirocrew:stable
+      - task: "kirocrew:restart"
+
+  "kirocrew:login":
+    desc: Sign kiro-cli in to the LLM inside the KiroCrew container
+    summary: |
+      Runs `kiro-cli login` inside the running KiroCrew container.
+      Required on first start, or when LLM credentials expire.
+
+      Credentials live in the volume and survive container restarts and upgrades.
+    cmds:
+      - podman exec --interactive --tty kirocrew kiro-cli login
+
+  "kirocrew:token":
+    desc: Mint a 2-hour dashboard login link
+    summary: |
+      Mints a dashboard login link (TTL 2 hours). Open it immediately — links
+      expire minutes after minting. The gateway also prints one at boot but it
+      usually expires before you read the logs, so use this task instead.
+
+      For a longer session:
+        podman exec kirocrew kirocrew token --ttl 8h
+    cmds:
+      - podman exec kirocrew kirocrew token --ttl 2h
+
+  "kirocrew:logs":
+    desc: Tail KiroCrew gateway logs
+    summary: |
+      Follows the KiroCrew container logs in real time.
+      Press Ctrl-C to stop tailing — the container keeps running.
+    cmds:
+      - podman logs --follow kirocrew
+
+  "kirocrew:status":
+    desc: Show KiroCrew container state and gateway health
+    summary: |
+      Prints container state, volume info, and checks whether the gateway
+      is responding on port 5476.
+    cmds:
+      - |
+        echo "=== Container ==="
+        podman ps --all --filter "name=kirocrew" \
+          --format "table {{`{{.Names}}`}}\t{{`{{.Status}}`}}\t{{`{{.Ports}}`}}"
+        echo ""
+        echo "=== Volume ==="
+        podman volume inspect kirocrew-home 2>/dev/null \
+          | python3 -c "import sys,json; v=json.load(sys.stdin)[0]; print('Mountpoint:', v['Mountpoint'])" \
+          || echo "Volume 'kirocrew-home' not found."
+        echo ""
+        echo "=== Gateway ==="
+        curl --silent http://localhost:5476/api/health 2>/dev/null \
+          && echo "" || echo "Gateway not responding on port 5476."
+
+  "kirocrew:verify":
+    desc: Verify the KiroCrew image SLSA attestation
+    summary: |
+      Verifies the KiroCrew image against its SLSA build attestation using gh.
+      Confirms the image came from the official kirodotdev/KiroCrew repository.
+      Requires gh CLI to be installed and authenticated.
+    cmds:
+      - gh attestation verify oci://ghcr.io/kirodotdev/kirocrew:stable --repo kirodotdev/KiroCrew
