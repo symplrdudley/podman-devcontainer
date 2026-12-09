@@ -1,6 +1,6 @@
 version: '3'
 
-# Windows tasks use PowerShell.
+# Windows tasks use PowerShell via scripts/windows/*.ps1
 # Run these from a PowerShell terminal, not cmd.exe.
 
 tasks:
@@ -23,18 +23,7 @@ tasks:
       where the Podman socket and SSH agent socket live.
     platforms: [windows]
     cmds:
-      - powershell -NoProfile -NonInteractive -Command |
-          $missing = @()
-          foreach ($tool in @('devcontainer', 'podman', 'task')) {
-            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
-              $missing += $tool
-            }
-          }
-          if ($missing.Count -gt 0) {
-            Write-Error "Missing tools: $($missing -join ', '). Install them before running 'task up'."
-            exit 1
-          }
-          Write-Host 'All required tools found.'
+      - powershell.exe -NoProfile -NonInteractive -File scripts/windows/pre-check.ps1
 
   ssh-check:
     desc: Check SSH_AUTH_SOCK for Windows / WSL bridge setup
@@ -63,22 +52,7 @@ tasks:
       Fallback: mount ~/.ssh read-only. See README.md for instructions.
     platforms: [windows]
     cmds:
-      - powershell -NoProfile -NonInteractive -Command |
-          if (-not $env:SSH_AUTH_SOCK) {
-            Write-Warning 'SSH_AUTH_SOCK is not set.'
-            Write-Host ''
-            Write-Host 'SSH agent forwarding into a Podman container on Windows requires a bridge'
-            Write-Host 'from the Windows OpenSSH agent pipe to a socket Podman can mount.'
-            Write-Host ''
-            Write-Host 'Options:'
-            Write-Host '  wsl2-ssh-pageant : https://github.com/BlackReloaded/wsl2-ssh-pageant'
-            Write-Host '  npiperelay       : https://github.com/jstarks/npiperelay'
-            Write-Host ''
-            Write-Host 'See README.md -> SSH Agent Forwarding -> Windows for setup steps.'
-            exit 1
-          }
-          Write-Host "SSH_AUTH_SOCK is set: $env:SSH_AUTH_SOCK"
-          Write-Host 'NOTE: Verify this socket is reachable from inside a Podman container.'
+      - powershell.exe -NoProfile -NonInteractive -File scripts/windows/ssh-check.ps1
 
   socket-path:
     desc: Print the Podman Desktop Docker compat pipe path for DOCKER_HOST
@@ -102,11 +76,4 @@ tasks:
       so DOCKER_HOST is optional when using Task.
     platforms: [windows]
     cmds:
-      - powershell -NoProfile -NonInteractive -Command |
-          Write-Host 'npipe:////./pipe/docker_engine'
-          Write-Host ''
-          Write-Host 'To enable this pipe, open Podman Desktop:'
-          Write-Host '  Settings -> Docker Compatibility -> Enable'
-          Write-Host ''
-          Write-Host 'Then set in your shell:'
-          Write-Host '  $env:DOCKER_HOST = "npipe:////./pipe/docker_engine"'
+      - powershell.exe -NoProfile -NonInteractive -File scripts/windows/socket-path.ps1
