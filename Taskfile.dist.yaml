@@ -101,3 +101,54 @@ tasks:
       Delegates to platform:ssh-check for OS-specific socket path guidance.
     cmds:
       - task: platform:ssh-check
+
+  restart:
+    desc: Remove and recreate the container without rebuilding the image
+    summary: |
+      Removes the existing container and creates a new one from the current
+      (already built) image. Faster than rebuild — no image layer processing.
+
+      Use when:
+        - You changed environment variables or mounts in devcontainer.json
+        - You want a clean container state without touching the image
+        - postCreateCommand needs to re-run (e.g. to re-clone kickstart.nvim)
+
+      Does NOT rebuild the image. Run `task rebuild` if you changed the
+      Containerfile or features.
+    cmds:
+      - devcontainer up --remove-existing-container --docker-path podman --workspace-folder {{.WORKSPACE_FOLDER}}
+
+  rebuild:
+    desc: Rebuild the image (cached layers) and restart the container
+    summary: |
+      Rebuilds the container image using cached layers, then removes the existing
+      container and starts a fresh one. Only layers that changed are rebuilt.
+
+      Use when:
+        - You edited .devcontainer/Containerfile (added tools, changed base tag)
+        - You added or changed a feature in devcontainer.json
+        - You want to pick up a base image update
+
+      Faster than `task rebuild-fresh` because unchanged layers are reused.
+      If you suspect a corrupt or stale layer, use `task rebuild-fresh` instead.
+    cmds:
+      - devcontainer build --docker-path podman --workspace-folder {{.WORKSPACE_FOLDER}}
+      - devcontainer up --remove-existing-container --docker-path podman --workspace-folder {{.WORKSPACE_FOLDER}}
+
+  rebuild-fresh:
+    desc: Full clean rebuild — no layer cache — then restart the container
+    summary: |
+      Rebuilds the container image from scratch with --no-cache, discarding all
+      cached layers, then removes the existing container and starts a fresh one.
+
+      Use when:
+        - You want to verify the build is fully reproducible from a clean state
+        - A cached layer is stale or corrupt
+        - You bumped the base image tag and want all layers pulled fresh
+        - Debugging a build failure that only reproduces without cache
+
+      Significantly slower than `task rebuild` — every layer is rebuilt and every
+      apt-get package and feature is re-downloaded.
+    cmds:
+      - devcontainer build --no-cache --docker-path podman --workspace-folder {{.WORKSPACE_FOLDER}}
+      - devcontainer up --remove-existing-container --docker-path podman --workspace-folder {{.WORKSPACE_FOLDER}}
