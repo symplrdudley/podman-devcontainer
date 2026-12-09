@@ -18,9 +18,9 @@ if ($missing.Count -gt 0) {
     Write-Error "Missing tools: $($missing -join ', '). Install them before running 'task up'."
     Write-Host ''
     Write-Host 'Install missing tools:'
-    Write-Host '  devcontainer  — npm install -g @devcontainers/cli'
-    Write-Host '  podman        — https://podman-desktop.io'
-    Write-Host '  task          — scoop install task  OR  https://taskfile.dev'
+    Write-Host '  devcontainer  - npm install -g @devcontainers/cli'
+    Write-Host '  podman        - https://podman-desktop.io'
+    Write-Host '  task          - scoop install task  OR  https://taskfile.dev'
     exit 1
 }
 
