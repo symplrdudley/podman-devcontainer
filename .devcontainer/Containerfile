@@ -8,9 +8,10 @@ FROM ghcr.io/kirodotdev/kirocrew:stable
 #   - kirocrew gateway
 #   - kirocrew user at /home/kirocrew
 
-# Install dev tools on top of the KiroCrew base.
-# ca-certificates: required for HTTPS (slim variants strip it)
-# build-essential: gcc/g++ needed by nvim-treesitter to compile parsers
+# Switch to root to install system packages, then back to kirocrew.
+# The base image runs as kirocrew (non-root) — apt-get requires root.
+USER root
+
 RUN apt-get update && apt-get install --yes --no-install-recommends \
     ca-certificates \
     git \
@@ -20,5 +21,4 @@ RUN apt-get update && apt-get install --yes --no-install-recommends \
     neovim \
     && rm --recursive --force /var/lib/apt/lists/*
 
-# Do not add USER — the kirocrew user from the base image is used at runtime.
-# --userns=keep-id in runArgs maps the host uid into the container at runtime.
+USER kirocrew
