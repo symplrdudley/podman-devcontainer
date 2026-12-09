@@ -7,27 +7,15 @@ tasks:
       Checks that devcontainer, podman, and task are all available on PATH.
 
       Install missing tools:
-        devcontainer  — npm install -g @devcontainers/cli
-        podman        — https://podman-desktop.io or `brew install podman`
-        task          — https://taskfile.dev or `brew install go-task`
+        devcontainer  - npm install -g @devcontainers/cli
+        podman        - https://podman-desktop.io  OR  brew install podman
+        task          - https://taskfile.dev  OR  brew install go-task
 
       Podman Desktop must have a running machine before `task up` will succeed.
       Start one from the Podman Desktop UI or:
         podman machine start
     cmds:
-      - |
-        MISSING=""
-        for tool in devcontainer podman task; do
-          if ! command -v "$tool" > /dev/null 2>&1; then
-            MISSING="$MISSING $tool"
-          fi
-        done
-        if [ -n "$MISSING" ]; then
-          echo "ERROR: missing tools:$MISSING"
-          echo "Install them before running 'task up'."
-          exit 1
-        fi
-        echo "All required tools found."
+      - bash scripts/darwin/pre-check.sh
 
   ssh-check:
     desc: Verify SSH_AUTH_SOCK is set and the socket file exists
@@ -40,23 +28,10 @@ tasks:
         ssh-add --apple-use-keychain ~/.ssh/id_ed25519
 
       If SSH_AUTH_SOCK is still unset after that, check that your terminal
-      session is a login shell (ssh-agent is a launchd agent and may not
-      propagate to all terminal types).
+      session is a login shell — the launchd ssh-agent may not propagate to
+      all terminal types.
     cmds:
-      - |
-        if [ -z "$SSH_AUTH_SOCK" ]; then
-          echo "ERROR: SSH_AUTH_SOCK is not set."
-          echo ""
-          echo "macOS sets SSH_AUTH_SOCK automatically at login via launchd."
-          echo "If it is missing, run:"
-          echo "  ssh-add --apple-use-keychain ~/.ssh/id_ed25519"
-          exit 1
-        fi
-        if [ ! -S "$SSH_AUTH_SOCK" ]; then
-          echo "ERROR: SSH_AUTH_SOCK is set but socket not found: $SSH_AUTH_SOCK"
-          exit 1
-        fi
-        echo "SSH agent socket OK: $SSH_AUTH_SOCK"
+      - bash scripts/darwin/ssh-check.sh
 
   socket-path:
     desc: Print the Podman machine socket path for DOCKER_HOST
@@ -71,19 +46,9 @@ tasks:
 
       Or add DOCKER_HOST to your .env file. See .env.example.
 
-      Requires Podman Desktop to be running with an active machine. If the
-      socket is not found, start Podman Desktop and ensure a machine is
-      running before retrying.
+      Requires Podman Desktop to be running with an active machine.
 
       Note: The Taskfile tasks already pass --docker-path podman explicitly,
       so DOCKER_HOST is optional when using Task.
     cmds:
-      - |
-        SOCK="$HOME/.local/share/containers/podman/machine/podman-machine-default/podman.sock"
-        if [ -S "$SOCK" ]; then
-          echo "unix://$SOCK"
-        else
-          echo "ERROR: Podman Desktop socket not found at: $SOCK"
-          echo "Start Podman Desktop and ensure a machine is running."
-          exit 1
-        fi
+      - bash scripts/darwin/socket-path.sh

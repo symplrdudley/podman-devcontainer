@@ -7,27 +7,15 @@ tasks:
       Checks that devcontainer, podman, and task are all available on PATH.
 
       Install missing tools:
-        devcontainer  — npm install -g @devcontainers/cli
-        podman        — https://podman.io or your distro's package manager
-        task          — https://taskfile.dev
+        devcontainer  - npm install -g @devcontainers/cli
+        podman        - https://podman.io or your distro's package manager
+        task          - https://taskfile.dev
 
       On WSL, ensure tools are installed inside the WSL distro, not just on
       the Windows host — PATH does not include Windows program directories
       by default in most WSL configurations.
     cmds:
-      - |
-        MISSING=""
-        for tool in devcontainer podman task; do
-          if ! command -v "$tool" > /dev/null 2>&1; then
-            MISSING="$MISSING $tool"
-          fi
-        done
-        if [ -n "$MISSING" ]; then
-          echo "ERROR: missing tools:$MISSING"
-          echo "Install them before running 'task up'."
-          exit 1
-        fi
-        echo "All required tools found."
+      - bash scripts/linux/pre-check.sh
 
   ssh-check:
     desc: Verify SSH_AUTH_SOCK is set and the socket file exists
@@ -42,35 +30,15 @@ tasks:
       WSL:
         The Windows OpenSSH agent runs as a named pipe and is not directly
         accessible from Podman containers. A bridge is required:
-          wsl2-ssh-pageant — https://github.com/BlackReloaded/wsl2-ssh-pageant
-          npiperelay       — https://github.com/jstarks/npiperelay
+          wsl2-ssh-pageant - https://github.com/BlackReloaded/wsl2-ssh-pageant
+          npiperelay       - https://github.com/jstarks/npiperelay
 
         After setting up the bridge, set SSH_AUTH_SOCK in .env or your shell
         profile to the socket path the bridge creates.
 
         Fallback: mount ~/.ssh read-only. See README.md for instructions.
     cmds:
-      - |
-        if [ -z "$SSH_AUTH_SOCK" ]; then
-          echo "ERROR: SSH_AUTH_SOCK is not set."
-          echo ""
-          echo "On native Linux:"
-          echo "  eval \$(ssh-agent -s)"
-          echo "  ssh-add ~/.ssh/id_ed25519"
-          echo ""
-          echo "On WSL with Windows OpenSSH agent:"
-          echo "  Install wsl2-ssh-pageant or npiperelay to bridge the Windows pipe."
-          echo "  See README.md -> SSH Agent Forwarding -> WSL."
-          exit 1
-        fi
-        if [ ! -S "$SSH_AUTH_SOCK" ]; then
-          echo "ERROR: SSH_AUTH_SOCK is set but socket not found: $SSH_AUTH_SOCK"
-          echo ""
-          echo "On WSL the Windows agent pipe may not be bridged yet."
-          echo "See README.md -> SSH Agent Forwarding -> WSL."
-          exit 1
-        fi
-        echo "SSH agent socket OK: $SSH_AUTH_SOCK"
+      - bash scripts/linux/ssh-check.sh
 
   socket-path:
     desc: Print the Podman socket path for DOCKER_HOST
@@ -82,10 +50,9 @@ tasks:
 
         export DOCKER_HOST=$(task platform:socket-path)
 
-      Or add DOCKER_HOST to your .env file. See .env.example for the full list
-      of socket path formats per OS.
+      Or add DOCKER_HOST to your .env file. See .env.example.
 
       Note: The Taskfile tasks already pass --docker-path podman explicitly,
       so DOCKER_HOST is optional when using Task.
     cmds:
-      - echo "unix:///run/user/$(id --user)/podman/podman.sock"
+      - bash scripts/linux/socket-path.sh
