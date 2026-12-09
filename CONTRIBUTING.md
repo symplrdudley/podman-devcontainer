@@ -2,17 +2,39 @@
 
 ## Setup
 
-Clone the repo and set your environment variables:
+Clone the repo and copy the env file:
 
 ```bash
-export OBSIDIAN_VAULT_PATH="/path/to/your/vault"
-# SSH_AUTH_SOCK is usually set automatically; verify with: echo $SSH_AUTH_SOCK
+cp .env.example .env
+# Edit .env and fill in your values — see .env.example for per-OS examples
 ```
 
-Verify prerequisites and SSH agent socket:
+### Installing devcontainer-cli
+
+The package is `@devcontainers/cli` — note the `s`. `@devcontainer/cli` (without the `s`) does not exist.
+
+On Linux / WSL, `npm install -g` writes to `/usr/local/lib/node_modules` which requires root. Use a user-local prefix instead:
 
 ```bash
-task ssh-check
+npm config set prefix ~/.local
+npm install -g @devcontainers/cli
+```
+
+Make sure `~/.local/bin` is on PATH:
+
+```bash
+echo $PATH | grep --fixed-strings ~/.local/bin
+
+# Add if missing
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc.d/local-bin.sh
+source ~/.bashrc.d/local-bin.sh
+```
+
+### Verify everything before first run
+
+```bash
+task platform:pre-check   # tools on PATH
+task ssh-check            # SSH agent socket reachable
 ```
 
 ## Workflow

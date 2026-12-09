@@ -14,6 +14,34 @@ A reproducible, portable dev environment using `devcontainer-cli` backed by Podm
 | `podman` | [podman.io](https://podman.io) or Podman Desktop |
 | `task` | [taskfile.dev](https://taskfile.dev) |
 
+### Installing devcontainer-cli on Linux / WSL
+
+`npm install -g` writes to `/usr/local/lib/node_modules` by default, which requires root. Set npm's prefix to your user directory instead:
+
+```bash
+npm config set prefix ~/.local
+npm install -g @devcontainers/cli
+```
+
+Then make sure `~/.local/bin` is on your PATH. Add it to your shell drop-in if it isn't:
+
+```bash
+# Check first
+echo $PATH | grep --fixed-strings ~/.local/bin
+
+# Add if missing (adjust path to match your shell's drop-in directory)
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc.d/local-bin.sh
+source ~/.bashrc.d/local-bin.sh
+```
+
+Verify:
+
+```bash
+devcontainer --version
+```
+
+> **Package name:** the package is `@devcontainers/cli` — note the `s`. `@devcontainer/cli` (without the `s`) does not exist and returns a 404.
+
 ---
 
 ## Environment variables
