@@ -37,8 +37,9 @@
   // Each developer sets these env vars in their shell profile.
   "mounts": [
     // Obsidian vault — read-write, actively used during dev sessions.
-    // Lives on OneDrive: avoid writing to the same note from both Obsidian app
-    // and the container at the same time (sync conflicts).
+    // If your vault is synced (OneDrive, Dropbox, etc.), avoid writing to the
+    // same note from both the Obsidian app and the container simultaneously
+    // — sync conflicts will happen.
     "source=${localEnv:OBSIDIAN_VAULT_PATH},target=/vault,type=bind",
 
     // AWS credentials — read-write so SSO re-auth can write to ~/.aws/sso/cache/.

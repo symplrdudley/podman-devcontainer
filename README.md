@@ -167,7 +167,7 @@ When Trixie becomes Debian 13 stable, swap the tag to the stable release name.
 Add `--userns=keep-id` to `runArgs` in `devcontainer.json`. It should already be there — verify it was not accidentally removed.
 
 **"Extra container" / VS Code can't connect**
-Remove `USER` from `Containerfile` and `remoteUser` / `containerUser` from `devcontainer.json`. Use `--userns=keep-id` instead. See [VSCode DevContainers](obsidian://open?path=New%20Notes%20Location/VSCode%20DevContainers.md) for the original error log.
+Remove `USER` from `Containerfile` and `remoteUser` / `containerUser` from `devcontainer.json`. Use `--userns=keep-id` instead.
 
 **`SSH_AUTH_SOCK` not reachable inside container**
 Run `task ssh-check` on the host first. If the socket exists on the host but not inside the container, the volume mount path may differ — check `SSH_AUTH_SOCK` value and verify Podman can bind that socket type.
