@@ -8,11 +8,11 @@ A reproducible, portable dev environment using `devcontainer-cli` backed by Podm
 
 ## Architecture
 
-Two containers run side by side on the same Podman host.
+One container running the KiroCrew gateway and your dev toolchain together.
 
 ```mermaid
 flowchart TB
-    subgraph windows["Windows / macOS / Linux (your machine)"]
+    subgraph windows["Windows / macOS / Linux"]
         browser["Browser"]
         vscode["VS Code + Dev Containers"]
     end
@@ -20,38 +20,32 @@ flowchart TB
     subgraph host["WSL / Podman host"]
         ssh["SSH agent socket"]
 
-        subgraph kc["KiroCrew Container  :5476"]
-            gateway["Gateway dashboard"]
+        subgraph container["Dev Container  ghcr.io/kirodotdev/kirocrew:stable"]
+            gateway["KiroCrew gateway  :5476"]
             kc_cli["kiro-cli  →  Kiro LLM"]
-        end
-
-        subgraph dc["Dev Container  debian:trixie-slim"]
-            tools["Go · Python · Node\ngh · aws-cli · az-cli\nNeovim · kiro-cli"]
+            tools["Go · gh · aws-cli · az-cli · Neovim"]
         end
 
         subgraph mounts["Host bind mounts"]
             dev["~/dev/"]
-            aws["~/.aws  (rw — SSO cache)"]
+            aws["~/.aws  (rw — SSO + kiro-cli auth)"]
             kiro["~/.kiro  (rw)"]
             vault["Obsidian vault  (rw)"]
         end
-
-        kc_vol[("kirocrew-home\nPodman volume")]
     end
 
-    browser   -->|"localhost:5476"| gateway
-    vscode    -->|"devcontainer exec"| tools
-    gateway  ---  kc_vol
-    tools    ---  dev
-    tools    ---  aws
-    tools    ---  kiro
-    tools    ---  vault
-    ssh      -.->|"socket forward"| tools
+    browser    -->|"localhost:5476"| gateway
+    vscode     -->|"devcontainer exec"| tools
+    container ---  dev
+    container ---  aws
+    container ---  kiro
+    container ---  vault
+    ssh        -.->|"socket forward"| container
 ```
 
-**KiroCrew container** — always-on gateway. State lives in a named Podman volume (`kirocrew-home`). Start with `task kirocrew:up`, sign in once with `task kirocrew:login`, access the dashboard at `http://localhost:5476`.
+**Single container** — KiroCrew gateway and dev tools in one image. Gateway starts automatically on each container start via `post-start.sh`. Dashboard at `http://localhost:5476`. Sign in once with `kiro-cli login` after first create.
 
-**Dev container** — your toolchain. All repos accessible at `/home/dev/projects`. Credentials and vault come in as bind mounts. SSH keys never enter the container — forwarded via agent socket.
+All repos accessible at `/home/kirocrew/projects`. Credentials and vault come in as bind mounts. SSH keys never enter the container — forwarded via agent socket.
 
 ---
 
