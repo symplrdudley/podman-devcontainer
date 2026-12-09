@@ -3,6 +3,17 @@ version: '3'
 tasks:
   pre-check:
     desc: Verify required tools are on PATH
+    summary: |
+      Checks that devcontainer, podman, and task are all available on PATH.
+
+      Install missing tools:
+        devcontainer  — npm install -g @devcontainers/cli
+        podman        — https://podman-desktop.io or `brew install podman`
+        task          — https://taskfile.dev or `brew install go-task`
+
+      Podman Desktop must have a running machine before `task up` will succeed.
+      Start one from the Podman Desktop UI or:
+        podman machine start
     cmds:
       - |
         MISSING=""
@@ -20,6 +31,17 @@ tasks:
 
   ssh-check:
     desc: Verify SSH_AUTH_SOCK is set and the socket file exists
+    summary: |
+      Verifies SSH_AUTH_SOCK is set and points to a reachable Unix socket.
+
+      macOS sets SSH_AUTH_SOCK automatically at login via launchd. If it is
+      missing from your environment, your key may not be loaded:
+
+        ssh-add --apple-use-keychain ~/.ssh/id_ed25519
+
+      If SSH_AUTH_SOCK is still unset after that, check that your terminal
+      session is a login shell (ssh-agent is a launchd agent and may not
+      propagate to all terminal types).
     cmds:
       - |
         if [ -z "$SSH_AUTH_SOCK" ]; then
@@ -38,6 +60,23 @@ tasks:
 
   socket-path:
     desc: Print the Podman machine socket path for DOCKER_HOST
+    summary: |
+      Prints the Podman Desktop machine socket path in the format expected
+      by DOCKER_HOST.
+
+      Use this if you want to call devcontainer or other Docker-compatible
+      tools without passing --docker-path podman on every command:
+
+        export DOCKER_HOST=$(task platform:socket-path)
+
+      Or add DOCKER_HOST to your .env file. See .env.example.
+
+      Requires Podman Desktop to be running with an active machine. If the
+      socket is not found, start Podman Desktop and ensure a machine is
+      running before retrying.
+
+      Note: The Taskfile tasks already pass --docker-path podman explicitly,
+      so DOCKER_HOST is optional when using Task.
     cmds:
       - |
         SOCK="$HOME/.local/share/containers/podman/machine/podman-machine-default/podman.sock"

@@ -6,6 +6,21 @@ version: '3'
 tasks:
   pre-check:
     desc: Verify required tools are on PATH
+    summary: |
+      Checks that devcontainer, podman, and task are all available on PATH.
+
+      Install missing tools:
+        devcontainer  — npm install -g @devcontainers/cli
+        podman        — https://podman-desktop.io
+        task          — https://taskfile.dev (scoop: scoop install task)
+
+      Podman Desktop must be running with Docker compatibility enabled before
+      `task up` will succeed:
+        Podman Desktop -> Settings -> Docker Compatibility -> Enable
+
+      If running from WSL rather than a native Windows terminal, use
+      Taskfile_linux.yaml tasks instead — they run in the WSL environment
+      where the Podman socket and SSH agent socket live.
     platforms: [windows]
     cmds:
       - powershell -NoProfile -NonInteractive -Command |
@@ -23,6 +38,29 @@ tasks:
 
   ssh-check:
     desc: Check SSH_AUTH_SOCK for Windows / WSL bridge setup
+    summary: |
+      Checks whether SSH_AUTH_SOCK is set for SSH agent forwarding into the container.
+
+      On Windows, SSH keys are managed by the Windows OpenSSH Authentication Agent
+      service (ssh-agent). The agent runs as a named pipe:
+        \\.\pipe\openssh-ssh-agent
+
+      Podman containers cannot mount Windows named pipes directly. A bridge is
+      required to expose the pipe as a Unix socket that Podman can bind:
+
+        wsl2-ssh-pageant — https://github.com/BlackReloaded/wsl2-ssh-pageant
+          Runs inside WSL, bridges the Windows pipe to a WSL Unix socket.
+          Set SSH_AUTH_SOCK in .env to the socket path it creates.
+
+        npiperelay — https://github.com/jstarks/npiperelay
+          Windows binary that relays the named pipe. Pair with socat in WSL.
+
+      Enable Windows OpenSSH Agent (run as Administrator):
+        Set-Service -Name ssh-agent -StartupType Automatic
+        Start-Service ssh-agent
+        ssh-add $env:USERPROFILE\.ssh\id_ed25519
+
+      Fallback: mount ~/.ssh read-only. See README.md for instructions.
     platforms: [windows]
     cmds:
       - powershell -NoProfile -NonInteractive -Command |
@@ -44,6 +82,24 @@ tasks:
 
   socket-path:
     desc: Print the Podman Desktop Docker compat pipe path for DOCKER_HOST
+    summary: |
+      Prints the DOCKER_HOST value for Podman Desktop's Docker compatibility pipe.
+
+      Use this if you want to call devcontainer or other Docker-compatible tools
+      without enabling Docker compatibility mode in Podman Desktop:
+
+        $env:DOCKER_HOST = "npipe:////./pipe/docker_engine"
+
+      Or add DOCKER_HOST to your .env file. See .env.example.
+
+      Prerequisites:
+        1. Podman Desktop installed and running.
+        2. Docker Compatibility enabled:
+             Podman Desktop -> Settings -> Docker Compatibility -> Enable
+        3. A Podman machine is running.
+
+      Note: The Taskfile tasks already pass --docker-path podman explicitly,
+      so DOCKER_HOST is optional when using Task.
     platforms: [windows]
     cmds:
       - powershell -NoProfile -NonInteractive -Command |

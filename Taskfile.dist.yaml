@@ -13,18 +13,42 @@ vars:
 tasks:
   default:
     desc: List all available tasks
+    summary: |
+      Prints all available tasks and their descriptions.
+
+      Run `task --summary <task-name>` for detailed help on any task.
     cmds:
       - task --list
     silent: true
 
   up:
     desc: Start the devcontainer
+    summary: |
+      Builds (if needed) and starts the devcontainer using devcontainer-cli backed by Podman.
+
+      Runs pre-checks and verifies the SSH agent socket before starting.
+      Environment variables are loaded from .env — copy .env.example to .env first.
+
+      Required .env variables:
+        OBSIDIAN_VAULT_PATH  — absolute path to your Obsidian vault
+        SSH_AUTH_SOCK        — SSH agent socket (usually set by OS; see task ssh-check)
+
+      After this runs, open the container in VS Code with "Reopen in Container",
+      or drop into a shell with `task exec`.
     deps: [platform:pre-check, ssh-check]
     cmds:
       - devcontainer up --docker-path podman --workspace-folder {{.WORKSPACE_FOLDER}}
 
   down:
     desc: Stop and remove the devcontainer
+    summary: |
+      Stops and removes the running devcontainer for this workspace.
+
+      Finds the container by its devcontainer label (devcontainer.local_folder)
+      so it only touches the container for this project, not any other running
+      devcontainers.
+
+      Safe to run if no container is running — prints a message and exits cleanly.
     cmds:
       - |
         CONTAINER=$(podman ps --all --quiet \
@@ -40,16 +64,40 @@ tasks:
 
   build:
     desc: Build the container image without starting
+    summary: |
+      Builds the container image from .devcontainer/Containerfile without starting
+      the devcontainer. Use this after editing the Containerfile to verify the
+      build succeeds before running `task up`.
+
+      DevContainer features (Go, Python) are installed during this build step,
+      so the first build takes longer than subsequent ones.
     cmds:
       - devcontainer build --docker-path podman --workspace-folder {{.WORKSPACE_FOLDER}}
 
   exec:
     desc: Open a bash shell in the running devcontainer
+    summary: |
+      Opens an interactive bash shell inside the running devcontainer.
+
+      Requires the container to already be running (`task up` first).
+      The shell opens in the workspaceFolder (/home/dev/projects by default).
+
+      Exit the shell with `exit` or Ctrl-D — this does not stop the container.
     interactive: true
     cmds:
       - devcontainer exec --docker-path podman --workspace-folder {{.WORKSPACE_FOLDER}} bash
 
   ssh-check:
-    desc: Verify SSH agent socket is set and reachable (delegates to platform)
+    desc: Verify SSH agent socket is set and reachable
+    summary: |
+      Verifies that SSH_AUTH_SOCK is set and the socket file exists before
+      attempting to start the devcontainer.
+
+      SSH keys are forwarded via the agent socket — they never enter the container.
+      If this check fails, the devcontainer will start but SSH operations inside
+      (git push, remote connections) will silently fail.
+
+      See README.md -> SSH Agent Forwarding for per-OS setup instructions.
+      Delegates to platform:ssh-check for OS-specific socket path guidance.
     cmds:
       - task: platform:ssh-check
