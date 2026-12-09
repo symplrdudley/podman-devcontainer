@@ -1,0 +1,49 @@
+version: '3'
+
+tasks:
+  pre-check:
+    desc: Verify required tools are on PATH
+    cmds:
+      - |
+        MISSING=""
+        for tool in devcontainer podman task; do
+          if ! command -v "$tool" > /dev/null 2>&1; then
+            MISSING="$MISSING $tool"
+          fi
+        done
+        if [ -n "$MISSING" ]; then
+          echo "ERROR: missing tools:$MISSING"
+          echo "Install them before running 'task up'."
+          exit 1
+        fi
+        echo "All required tools found."
+
+  ssh-check:
+    desc: Verify SSH_AUTH_SOCK is set and the socket file exists
+    cmds:
+      - |
+        if [ -z "$SSH_AUTH_SOCK" ]; then
+          echo "ERROR: SSH_AUTH_SOCK is not set."
+          echo ""
+          echo "On native Linux:"
+          echo "  eval \$(ssh-agent -s)"
+          echo "  ssh-add ~/.ssh/id_ed25519"
+          echo ""
+          echo "On WSL with Windows OpenSSH agent:"
+          echo "  Install wsl2-ssh-pageant or npiperelay to bridge the Windows pipe."
+          echo "  See README.md for details."
+          exit 1
+        fi
+        if [ ! -S "$SSH_AUTH_SOCK" ]; then
+          echo "ERROR: SSH_AUTH_SOCK is set but socket not found: $SSH_AUTH_SOCK"
+          echo ""
+          echo "On WSL the Windows agent pipe may not be bridged yet."
+          echo "See README.md -> SSH Agent Forwarding -> Windows/WSL."
+          exit 1
+        fi
+        echo "SSH agent socket OK: $SSH_AUTH_SOCK"
+
+  socket-path:
+    desc: Print the Podman socket path suitable for DOCKER_HOST
+    cmds:
+      - echo "unix:///run/user/$(id --user)/podman/podman.sock"

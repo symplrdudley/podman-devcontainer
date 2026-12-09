@@ -1,0 +1,50 @@
+version: '3'
+
+tasks:
+  pre-check:
+    desc: Verify required tools are on PATH
+    cmds:
+      - |
+        MISSING=""
+        for tool in devcontainer podman task; do
+          if ! command -v "$tool" > /dev/null 2>&1; then
+            MISSING="$MISSING $tool"
+          fi
+        done
+        if [ -n "$MISSING" ]; then
+          echo "ERROR: missing tools:$MISSING"
+          echo "Install them before running 'task up'."
+          exit 1
+        fi
+        echo "All required tools found."
+
+  ssh-check:
+    desc: Verify SSH_AUTH_SOCK is set and the socket file exists
+    cmds:
+      - |
+        if [ -z "$SSH_AUTH_SOCK" ]; then
+          echo "ERROR: SSH_AUTH_SOCK is not set."
+          echo ""
+          echo "macOS sets SSH_AUTH_SOCK automatically at login via launchd."
+          echo "If it is missing, run:"
+          echo "  ssh-add --apple-use-keychain ~/.ssh/id_ed25519"
+          exit 1
+        fi
+        if [ ! -S "$SSH_AUTH_SOCK" ]; then
+          echo "ERROR: SSH_AUTH_SOCK is set but socket not found: $SSH_AUTH_SOCK"
+          exit 1
+        fi
+        echo "SSH agent socket OK: $SSH_AUTH_SOCK"
+
+  socket-path:
+    desc: Print the Podman machine socket path for DOCKER_HOST
+    cmds:
+      - |
+        SOCK="$HOME/.local/share/containers/podman/machine/podman-machine-default/podman.sock"
+        if [ -S "$SOCK" ]; then
+          echo "unix://$SOCK"
+        else
+          echo "ERROR: Podman Desktop socket not found at: $SOCK"
+          echo "Start Podman Desktop and ensure a machine is running."
+          exit 1
+        fi

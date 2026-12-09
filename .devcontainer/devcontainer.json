@@ -1,0 +1,77 @@
+// Team Dev Environment — Podman-backed devcontainer
+//
+// Prerequisites: devcontainer-cli, Podman (or Podman Desktop), Task
+// See README.md for full setup instructions.
+//
+// Required environment variables (set in your shell before running `task up`):
+//   OBSIDIAN_VAULT_PATH — absolute path to your Obsidian vault directory
+//   SSH_AUTH_SOCK       — path to your SSH agent socket (run `task ssh-check`)
+//
+// uid 1000 assumption:
+//   --userns=keep-id maps host uid 1000 to container uid 1000.
+//   If your host uid is not 1000, file ownership inside the container will be
+//   inconsistent. Fix: update the groupadd/useradd lines in Containerfile to
+//   match your uid (`id -u` to check).
+{
+  "name": "Team Dev Environment",
+  "build": {
+    "dockerfile": "Containerfile"
+  },
+
+  // Mount ~/dev as the workspace so all repos are accessible inside the container.
+  "workspaceMount": "source=${localEnv:HOME}/dev,target=/home/dev/projects,type=bind",
+  "workspaceFolder": "/home/dev/projects",
+
+  // Podman-specific flags.
+  // --userns=keep-id    maps host uid into the container — fixes EACCES on file writes.
+  // --security-opt=...  disables SELinux labeling on mounts — required on Fedora/RHEL hosts.
+  // SSH agent socket is forwarded rather than mounting ~/.ssh directly.
+  "runArgs": [
+    "--volume=${localEnv:SSH_AUTH_SOCK}:/ssh-agent",
+    "--env=SSH_AUTH_SOCK=/ssh-agent",
+    "--userns=keep-id",
+    "--security-opt=label=disable"
+  ],
+
+  // Personal mounts — all paths from localEnv so nothing is hardcoded.
+  // Each developer sets these env vars in their shell profile.
+  "mounts": [
+    // Obsidian vault — read-write, actively used during dev sessions.
+    // Lives on OneDrive: avoid writing to the same note from both Obsidian app
+    // and the container at the same time (sync conflicts).
+    "source=${localEnv:OBSIDIAN_VAULT_PATH},target=/vault,type=bind",
+
+    // AWS credentials — read-write so SSO re-auth can write to ~/.aws/sso/cache/.
+    // Read-only breaks aws sso login.
+    "source=${localEnv:HOME}/.aws,target=/home/dev/.aws,type=bind",
+
+    // Azure credentials — read-only, no re-auth writes needed.
+    "source=${localEnv:HOME}/.azure,target=/home/dev/.azure,type=bind,readonly",
+
+    // Kiro agent layer — read-write, the gateway writes session state here.
+    "source=${localEnv:HOME}/.kiro,target=/home/dev/.kiro,type=bind"
+  ],
+
+  // DevContainer features handle toolchain installation.
+  // Go installs from the official tarball — distro-agnostic.
+  // Python uses apt-get on Debian — full support.
+  "features": {
+    "ghcr.io/devcontainers/features/go:1": {
+      "version": "1.23"
+    },
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.12"
+    }
+  },
+
+  "customizations": {
+    "vscode": {
+      "settings": {
+        // Tell VS Code Dev Containers extension to use Podman instead of Docker.
+        // Also enable Docker compatibility mode in Podman Desktop if using it:
+        // Settings -> Docker Compatibility -> Enable
+        "dev.containers.dockerPath": "podman"
+      }
+    }
+  }
+}

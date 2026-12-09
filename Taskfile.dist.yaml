@@ -1,0 +1,53 @@
+version: '3'
+
+includes:
+  platform:
+    taskfile: ./Taskfile_{{OS}}.yaml
+    optional: true
+
+vars:
+  WORKSPACE_FOLDER: '{{.TASKFILE_DIR}}'
+
+tasks:
+  default:
+    desc: List all available tasks
+    cmds:
+      - task --list
+    silent: true
+
+  up:
+    desc: Start the devcontainer
+    deps: [platform:pre-check, ssh-check]
+    cmds:
+      - devcontainer up --docker-path podman --workspace-folder {{.WORKSPACE_FOLDER}}
+
+  down:
+    desc: Stop and remove the devcontainer
+    cmds:
+      - |
+        CONTAINER=$(podman ps --all --quiet \
+          --filter "label=devcontainer.local_folder={{.WORKSPACE_FOLDER}}" \
+          | head --lines=1)
+        if [ -n "$CONTAINER" ]; then
+          podman stop "$CONTAINER"
+          podman rm "$CONTAINER"
+          echo "Devcontainer stopped and removed."
+        else
+          echo "No devcontainer found for this workspace."
+        fi
+
+  build:
+    desc: Build the container image without starting
+    cmds:
+      - devcontainer build --docker-path podman --workspace-folder {{.WORKSPACE_FOLDER}}
+
+  exec:
+    desc: Open a bash shell in the running devcontainer
+    interactive: true
+    cmds:
+      - devcontainer exec --docker-path podman --workspace-folder {{.WORKSPACE_FOLDER}} bash
+
+  ssh-check:
+    desc: Verify SSH agent socket is set and reachable (delegates to platform)
+    cmds:
+      - task: platform:ssh-check
